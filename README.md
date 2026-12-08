@@ -7,94 +7,103 @@ The following scanners have been enabled in this repo and should be called from 
 * Secret Detection : Gitleaks is used to find any potential secrets,passwords,keys etc that may have been committed by accident. 
 
 ## Usage
-In your repo, ensure that you add the following code snippet to call the security scanners:
 
-````
- jobs:
+These workflows run inside your pipeline. Every snippet below follows three rules, so a change here, or a pull request against your repository, cannot reach more than it needs:
+
+- **Pin to a commit SHA, not `@main`.** Use the newest commit on `main` (`git ls-remote https://github.com/affinidi/pipeline-security refs/heads/main`) in place of `<commit-sha>`, and let Dependabot or Renovate bump it.
+- **Pass only the secrets the scanner needs, never `secrets: inherit`.** The called workflow then sees those secrets and nothing else from your repository.
+- **Use `pull_request`, never `pull_request_target`.** `pull_request_target` runs with your secrets on pull requests from forks. With `pull_request`, GitHub withholds secrets from fork pull requests, so the scanners skip or fail there; that is intended.
+
+### Secret detection (gitleaks)
+
+```yaml
+jobs:
   call-security-scanners-workflow:
-    uses: affinidi/pipeline-security/.github/workflows/security-scanners.yml@main
+    permissions:
+      contents: read
+    uses: affinidi/pipeline-security/.github/workflows/security-scanners.yml@<commit-sha>
     with:
-        config-path: .github/labeler.yml
-    secrets: inherit    
-````
+      config-path: .github/labeler.yml
+```
 
-For enabling wizcli-scanner, add the following code snippet to .github/workflows/checks.yaml and .github/workflows/release.yaml  in your repo:
+### Wiz CLI directory scan
 
-````
-  # Run pipeline in context of branch, but with action config from main for opened and rebased mr's
-  # also run on  branch main
+Add this to `.github/workflows/checks.yaml` and `.github/workflows/release.yaml` in your repo:
 
-  name: Wiz Scanner
+```yaml
+name: Wiz Scanner
 
-  on:
+on:
   push:
     branches:
       - main
-  pull_request_target:
+  pull_request:
     types:
       - opened
       - synchronize
 
-  jobs:
-    call-workflow:
-      uses: affinidi/pipeline-security/.github/workflows/wizcli-dirscan.yml@main
-      secrets: inherit
-````
+jobs:
+  call-workflow:
+    permissions:
+      contents: read
+    uses: affinidi/pipeline-security/.github/workflows/wizcli-dirscan.yml@<commit-sha>
+    secrets:
+      WIZ_CLIENT_ID: ${{ secrets.WIZ_CLIENT_ID }}
+      WIZ_CLIENT_SECRET: ${{ secrets.WIZ_CLIENT_SECRET }}
+```
 
-For enabling dart-scanner, add the following code snippet to .github/workflows/checks.yaml and .github/workflows/release.yaml  in your repo:
+### Dart scanner
 
-````
-  # Run pipeline in context of branch, but with action config from main for opened and rebased mr's
-  # also run on  branch main
+Add this to `.github/workflows/checks.yaml` and `.github/workflows/release.yaml` in your repo:
 
-  name: Dart Scanner
+```yaml
+name: Dart Scanner
 
-  on:
-    push:
-      branches:
-        - main
-    pull_request:
-      types:
-        - opened
-        - synchronize
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    types:
+      - opened
+      - synchronize
 
-  jobs:
-    dart-security-scan:
-      uses: affinidi/pipeline-security/.github/workflows/dart-scanner.yml@main
-      secrets: inherit
-````
+jobs:
+  dart-security-scan:
+    permissions:
+      contents: read
+    uses: affinidi/pipeline-security/.github/workflows/dart-scanner.yml@<commit-sha>
+    secrets:
+      SNYK_SCANNER_TOKEN: ${{ secrets.SNYK_SCANNER_TOKEN }}
+      SNYK_SCANNER_REGION: ${{ secrets.SNYK_SCANNER_REGION }}
+      SNYK_GLOBAL_POLICY: ${{ secrets.SNYK_GLOBAL_POLICY }}
+```
 
-Ensure the following secrets are available in your GitHub org or at repo:
+### Rust scanner
 
-  - SNYK_SCANNER_TOKEN
-  - SNYK_SCANNER_REGION
-  - SNYK_GLOBAL_POLICY
+Add this to `.github/workflows/checks.yaml` and `.github/workflows/release.yaml` in your repo:
 
-For enabling rust-scanner, add the following code snippet to .github/workflows/checks.yaml and .github/workflows/release.yaml  in your repo:
+```yaml
+name: Rust Scanner
 
-````
-  # Run pipeline in context of branch, but with action config from main for opened and rebased mr's
-  # also run on  branch main
-  
-  name: Rust Scanner
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    types:
+      - opened
+      - synchronize
 
-  on:
-    push:
-      branches:
-        - main
-    pull_request:
-      types:
-        - opened
-        - synchronize
+jobs:
+  rust-security-scan:
+    permissions:
+      contents: read
+    uses: affinidi/pipeline-security/.github/workflows/rust-scanner.yml@<commit-sha>
+    secrets:
+      SNYK_SCANNER_TOKEN: ${{ secrets.SNYK_SCANNER_TOKEN }}
+      SNYK_SCANNER_REGION: ${{ secrets.SNYK_SCANNER_REGION }}
+      SNYK_GLOBAL_POLICY: ${{ secrets.SNYK_GLOBAL_POLICY }}
+```
 
-  jobs:
-    rust-security-scan:
-      uses: affinidi/pipeline-security/.github/workflows/rust-scanner.yml@main
-      secrets: inherit
-````
-
-Ensure the following secrets are available in your GitHub org or at repo:
-
-  - SNYK_SCANNER_TOKEN
-  - SNYK_SCANNER_REGION
-  - SNYK_GLOBAL_POLICY
+Your repository or organization must hold the secrets each snippet passes.

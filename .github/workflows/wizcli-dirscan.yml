@@ -1,5 +1,13 @@
 name: 'wiz-cli'
-on: [workflow_call]
+on:
+  workflow_call:
+    # Declared so callers can pass exactly these two instead of
+    # `secrets: inherit`. Optional, so existing callers keep working.
+    secrets:
+      WIZ_CLIENT_ID:
+        required: false
+      WIZ_CLIENT_SECRET:
+        required: false
 
 jobs:
   wiz-cli-dir-scan:
